@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ГИПЕРИОН-W16 — 3D силовая установка (50 000 деталей)</title>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="viewport-wrap">
+      <canvas id="gl"></canvas>
+
+      <!-- Top-Left Live Engine Telemetry HUD -->
+      <div class="hud-top">
+        <div class="hud-card">
+          <div class="hud-title-row">
+            <span class="hud-dot"></span>
+            <h1 class="hud-title">ГИПЕРИОН-W16 • Quad-Turbo + 7-DCT</h1>
+            <span class="hud-badge" id="hudTotal">50 000 деталей</span>
+          </div>
+          <div class="hud-metrics">
+            <span>Видимо: <strong id="hudVis">50 000</strong></span>
+            <span class="desktop-metric">Треуг.: <strong id="hudTris">—</strong></span>
+            <span>FPS: <strong id="hudFps">60</strong></span>
+          </div>
+          <div class="hud-live-bar">
+            <span id="teleRpm">3 200 об/мин</span>
+            <span id="teleHp">740 л.с.</span>
+            <span id="teleBoost">1.4 бар</span>
+            <span id="teleTemp">610 °C</span>
+            <span id="teleGear">КПП: 3</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Drawer Toggle -->
+      <button id="btnOpenDrawer" class="btn-mobile-drawer" type="button">Пульт ☰</button>
+
+      <!-- Bottom Quick Controls, Inspector & Camera Bar -->
+      <div class="hud-bottom">
+        <div id="inspector" class="inspector-card hidden">
+          <div class="insp-head">
+            <div style="min-width:0">
+              <div class="insp-serial" id="inspSerial">#00001 / 50 000</div>
+              <div class="insp-name" id="inspName">—</div>
+            </div>
+            <button id="btnCloseInsp" class="insp-close" type="button">✕</button>
+          </div>
+          <div class="insp-grid">
+            <span class="insp-k">Узел:</span><span class="insp-v" id="inspSub">—</span>
+            <span class="insp-k">Материал:</span><span class="insp-v" id="inspMat">—</span>
+            <span class="insp-k">Кинематика:</span><span class="insp-v" id="inspKin">—</span>
+            <span class="insp-k">Геометрия:</span><span class="insp-v" id="inspGeo">—</span>
+          </div>
+        </div>
+
+        <!-- Mobile Quick Thumb Bar -->
+        <div class="scroll-row mobile-only">
+          <button id="mobTour" class="pill-btn" type="button">Кинотур</button>
+          <button id="mobCut" class="pill-btn" type="button">Разрез: 62%</button>
+          <button id="mobExp" class="pill-btn" type="button">Взрыв: 0%</button>
+          <button id="mobRpm" class="pill-btn hot" type="button">Газ: 3200</button>
+          <button id="mobMode" class="pill-btn" type="button">PBR</button>
+        </div>
+
+        <!-- 8 Camera Presets -->
+        <div class="scroll-row">
+          <div class="cam-strip">
+            <button class="cam-btn active" data-cam="hero">Общий 3/4</button>
+            <button class="cam-btn" data-cam="pistons">Поршни W16</button>
+            <button class="cam-btn" data-cam="valves">64 клапана</button>
+            <button class="cam-btn" data-cam="turbos">4 Турбины</button>
+            <button class="cam-btn" data-cam="dct">КПП 7-DCT</button>
+            <button class="cam-btn" data-cam="timing">ГРМ спереди</button>
+            <button class="cam-btn" data-cam="coolers">Интеркулеры</button>
+            <button class="cam-btn" data-cam="top">Сверху</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loader -->
+      <div id="loader" class="loader-ov">
+        <div class="loader-box">
+          <div style="font-size:14px;font-weight:700;">Сборка 50 000 деталей W16…</div>
+          <div id="loaderMsg" style="font-size:12px;color:var(--muted);margin-top:4px;">Генерация 16 цилиндров, 4 турбин и 7-DCT</div>
+          <div class="loader-bar-bg"><div id="loaderBar" class="loader-bar"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Engineering Control Panel -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-head">
+        <div>
+          <div class="sidebar-label">Диностенд и пульт CAD</div>
+          <div class="sidebar-sub">Тап по детали — инспектор • 2 пальца — зум</div>
+        </div>
+        <button id="btnCloseDrawer" class="insp-close mobile-only" type="button">✕</button>
+      </div>
+
+      <div class="sidebar-body">
+        <!-- Live Engine & Gearbox Controls -->
+        <div class="sec">
+          <div class="slider-row">
+            <div class="slider-lbl">
+              <span>Обороты двигателя (RPM)</span>
+              <span id="valRpm" class="slider-val hot">3 200 об/мин</span>
+            </div>
+            <input id="sldRpm" type="range" min="0" max="9000" step="100" value="3200" />
+          </div>
+
+          <div>
+            <div class="slider-lbl" style="margin-bottom:5px;">
+              <span>Селектор 7-ступ. КПП DCT</span>
+              <span id="valGear" class="slider-val hot">3-я передача</span>
+            </div>
+            <div id="gearGrid" class="gear-grid">
+              <button class="gear-btn" data-gear="0">N</button>
+              <button class="gear-btn" data-gear="1">1</button>
+              <button class="gear-btn" data-gear="2">2</button>
+              <button class="gear-btn active" data-gear="3">3</button>
+              <button class="gear-btn" data-gear="4">4</button>
+              <button class="gear-btn" data-gear="5">5</button>
+              <button class="gear-btn" data-gear="6">6</button>
+              <button class="gear-btn" data-gear="7">7</button>
+            </div>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-lbl">
+              <span>Разрез корпуса (Cutaway)</span>
+              <span id="valCut" class="slider-val">62%</span>
+            </div>
+            <input id="sldCut" type="range" min="0" max="100" step="1" value="62" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-lbl">
+              <span>Взрыв-схема (Exploded View)</span>
+              <span id="valExp" class="slider-val">0%</span>
+            </div>
+            <input id="sldExp" type="range" min="0" max="100" step="1" value="0" />
+          </div>
+        </div>
+
+        <!-- Render Modes, Cinema Tour & Bloom -->
+        <div class="sec">
+          <div class="sec-title"><span>Режим визуализации и камера</span></div>
+          <div class="btn-grid2">
+            <button class="ctrl-btn mode-btn active" data-mode="0">Студия PBR</button>
+            <button class="ctrl-btn mode-btn" data-mode="1">Чертёж CAD</button>
+            <button class="ctrl-btn mode-btn" data-mode="2">Рентген</button>
+            <button class="ctrl-btn mode-btn" data-mode="3">Термограмма</button>
+          </div>
+          <div class="btn-grid2">
+            <button id="btnCinema" class="ctrl-btn" type="button">Кинотур: ВЫКЛ</button>
+            <button id="btnBloom" class="ctrl-btn soft" type="button">HDR Bloom: ВКЛ</button>
+          </div>
+          <div class="btn-grid2">
+            <button id="btnOrbit" class="ctrl-btn soft" type="button">Автооблёт: ВКЛ</button>
+            <button id="btnReset" class="ctrl-btn" type="button">Сброс</button>
+          </div>
+        </div>
+
+        <!-- 12-Subsystem Interactive BOM (50,000 exact parts) -->
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="sec-title">
+            <span>Спецификация узлов (50 000)</span>
+            <span style="display:flex;gap:8px;">
+              <button id="btnBomAll" class="link-btn" type="button">Все</button>
+              <button id="btnBomCore" class="link-btn" type="button">Механика</button>
+            </span>
+          </div>
+          <div id="bomList" class="bom-list"></div>
+        </div>
+      </div>
+
+      <div class="sidebar-foot">
+        <button id="btnExport" class="btn-export" type="button">Скачать 3D модель (.GLB / glTF 2.0)</button>
+        <div id="exportStatus" class="export-status">12 узлов • 50 000 параметрических деталей</div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
