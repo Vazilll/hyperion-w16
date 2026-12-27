@@ -10,7 +10,7 @@ export const GEO_NAMES = [
   'Титановый тарельчатый клапан ГРМ',
   'Винтовая клапанная пружина (6 витков)',
   'Шестигранный ЧПУ-болт с шайбой',
-  'Крыльчатка турбокомпрессора (12 лопаток)',
+  'Крыльчатка турбокомпрессора (10 лопаток)',
   'Изогнутый патрубок коллектора 90°',
   'Фрезерованный блок ЧПУ с фасками',
   'Силовая двутавровая балка (I-Beam)',
@@ -204,22 +204,58 @@ function buildHexBoltGeo() {
   return mb.finalize();
 }
 
-// 6: 12-Blade Billet Turbocharger Impeller Wheel (axle along X, radius 0.5)
+// 6: 10-Blade Machined Billet Turbocharger Impeller Wheel (axle along X, radius 0.5)
 function buildTurboWheelGeo() {
   const mb = createBuilder();
-  const blades = 12;
-  // Central conical hub
+  const blades = 10;
+  const hubSeg = 20;
+  // Smooth stepped hub + nose spinner + solid backplate
+  const prof = [
+    [-0.44, 0.0],  [-0.44, 0.50], [-0.36, 0.50],
+    [-0.32, 0.30], [-0.08, 0.22], [ 0.20, 0.14],
+    [ 0.34, 0.12], [ 0.34, 0.085],[ 0.46, 0.0],
+  ];
+  for (let p = 0; p < prof.length - 1; p++) {
+    const [x0, r0] = prof[p], [x1, r1] = prof[p + 1];
+    for (let i = 0; i < hubSeg; i++) {
+      const a0 = (i / hubSeg) * TAU, a1 = ((i + 1) / hubSeg) * TAU;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      if (r0 < 1e-4) {
+        mb.triFlat([x0, 0, 0], [x1, r1*c1, r1*s1], [x1, r1*c0, r1*s0]);
+      } else if (r1 < 1e-4) {
+        mb.triFlat([x1, 0, 0], [x0, r0*c0, r0*s0], [x0, r0*c1, r0*s1]);
+      } else {
+        mb.quadFlat([x0, r0*c0, r0*s0], [x0, r0*c1, r0*s1], [x1, r1*c1, r1*s1], [x1, r1*c0, r1*s0]);
+      }
+    }
+  }
+  // 10 clean 3-segment swept curved impeller vanes with real blade thickness
+  const vaneSteps = 3;
+  const halfT = 0.018;
   for (let i = 0; i < blades; i++) {
-    const a0 = (i / blades) * TAU, a1 = ((i + 1) / blades) * TAU;
-    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-    mb.quadFlat([-0.45, 0.24*c0, 0.24*s0], [-0.45, 0.24*c1, 0.24*s1], [0.45, 0.11*c1, 0.11*s1], [0.45, 0.11*c0, 0.11*s0]);
-    // Swept twisted impeller vane
-    const aMid = a0 + 0.22;
-    const cm = Math.cos(aMid), sm = Math.sin(aMid);
-    const p0 = [-0.42, 0.22*c0, 0.22*s0], p1 = [-0.42, 0.50*c0, 0.50*s0];
-    const p2 = [ 0.36, 0.44*cm, 0.44*sm], p3 = [ 0.38, 0.12*cm, 0.12*sm];
-    mb.quadFlat(p0, p1, p2, p3);
-    mb.quadFlat(p3, p2, p1, p0);
+    const baseA = (i / blades) * TAU;
+    for (let s = 0; s < vaneSteps; s++) {
+      const t0 = s / vaneSteps, t1 = (s + 1) / vaneSteps;
+      const x0 = -0.35 + t0 * 0.65, x1 = -0.35 + t1 * 0.65;
+      const rIn0 = 0.28 - t0 * 0.14, rIn1 = 0.28 - t1 * 0.14;
+      const rOut0 = 0.49 - t0 * 0.10, rOut1 = 0.49 - t1 * 0.10;
+      const twist0 = baseA + t0 * t0 * 0.46;
+      const twist1 = baseA + t1 * t1 * 0.46;
+      const c0 = Math.cos(twist0), s0 = Math.sin(twist0);
+      const c1 = Math.cos(twist1), s1 = Math.sin(twist1);
+      const n0y = -s0 * halfT, n0z = c0 * halfT;
+      const n1y = -s1 * halfT, n1z = c1 * halfT;
+
+      const a0 = [x0, rIn0*c0 + n0y,  rIn0*s0 + n0z], b0 = [x0, rOut0*c0 + n0y, rOut0*s0 + n0z];
+      const c0p= [x1, rOut1*c1 + n1y, rOut1*s1 + n1z], d0 = [x1, rIn1*c1 + n1y,  rIn1*s1 + n1z];
+      const a1 = [x0, rIn0*c0 - n0y,  rIn0*s0 - n0z], b1 = [x0, rOut0*c0 - n0y, rOut0*s0 - n0z];
+      const c1p= [x1, rOut1*c1 - n1y, rOut1*s1 - n1z], d1 = [x1, rIn1*c1 - n1y,  rIn1*s1 - n1z];
+
+      mb.quadFlat(a0, b0, c0p, d0); // pressure side
+      mb.quadFlat(d1, c1p, b1, a1); // suction side
+      mb.quadFlat(b0, b1, c1p, c0p); // outer shroud edge
+      if (s === vaneSteps - 1) mb.quadFlat(c0p, c1p, d1, d0); // leading edge
+    }
   }
   return mb.finalize();
 }

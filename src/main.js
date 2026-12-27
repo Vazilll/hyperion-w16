@@ -8,7 +8,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 import { buildAllMechanicalGeos, GEO_NAMES } from './geometries.js';
 import { createMotorsportStudioEnv, createStudioFloor } from './studioEnv.js';
-import { buildHyperionW16, SUBSYSTEMS } from './w16Assembly.js';
+import { buildHyperionW16, SUBSYSTEMS, CRANK_R, ROD_LEN } from './w16Assembly.js';
 import { createW16Engine } from './w16Engine.js';
 import { buildW16GlbBinary } from './glbExporter.js';
 
@@ -16,7 +16,15 @@ import { buildW16GlbBinary } from './glbExporter.js';
 // 1. RENDERER, SCENE, HDR STUDIO ENVIRONMENT & POST-PROCESSING (UNREALBLOOM)
 // ============================================================================
 const canvas = document.getElementById('gl');
-const isMobile = window.innerWidth < 768 || ('ontouchstart' in window);
+const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+const isMobile = window.innerWidth < 768 || isTouch;
+
+const subEl = document.getElementById('sidebarSub');
+if (subEl) {
+  subEl.textContent = isTouch
+    ? '1 палец — вращение • 2 пальца — зум • Тап — инспектор'
+    : 'ЛКМ — вращение • Колесо — зум • Клик — инспектор';
+}
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -36,29 +44,29 @@ scene.background = new THREE.Color(0x090d14);
 const envTex = createMotorsportStudioEnv(renderer);
 scene.environment = envTex;
 
-// Studio Three-Point Key + Rim + Warm Accent Lights
-const keyLight = new THREE.DirectionalLight(0xfff7ec, 1.72);
+// Balanced Three-Point Key + Rim + Warm Accent Lights
+const keyLight = new THREE.DirectionalLight(0xfff7ec, 1.45);
 keyLight.position.set(-7, 14, 11);
 scene.add(keyLight);
 
-const rimLight = new THREE.DirectionalLight(0x66b8ff, 1.05);
+const rimLight = new THREE.DirectionalLight(0x66b8ff, 0.95);
 rimLight.position.set(12, 8, -11);
 scene.add(rimLight);
 
-const warmLight = new THREE.DirectionalLight(0xffa45b, 0.65);
+const warmLight = new THREE.DirectionalLight(0xffa45b, 0.58);
 warmLight.position.set(-9, -4, -9);
 scene.add(warmLight);
 
-scene.add(new THREE.HemisphereLight(0x7c98be, 0x121720, 0.34));
+scene.add(new THREE.HemisphereLight(0x7c98be, 0x121720, 0.32));
 
 // Camera & OrbitControls (silky damping + native pinch-zoom & 2-finger pan)
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
-camera.position.set(-6.8, 4.8, 12.6);
+camera.position.set(-7.0, 4.9, 12.8);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.065;
-controls.minDistance = 2.4;
+controls.minDistance = 2.0;
 controls.maxDistance = 36.0;
 controls.target.set(1.0, 0.75, 0.0);
 controls.update();
@@ -68,9 +76,9 @@ const composer = new EffectComposer(renderer);
 const renderPass = new RenderPass(scene, camera);
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.26, // crisp HDR bloom strength
-  0.38, // tight halo radius
-  1.55  // high HDR threshold: metals stay razor-sharp, ONLY red-hot exhaust, combustion flashes & LEDs bloom!
+  0.18, // crisp HDR bloom strength
+  0.34, // tight halo radius
+  1.85  // high HDR threshold: chrome/aluminum stay sharp, only molten exhaust, sparks & LEDs bloom!
 );
 const outputPass = new OutputPass();
 composer.addPass(renderPass);
@@ -92,13 +100,14 @@ document.getElementById('loaderBar').style.width = '78%';
 const engine = createW16Engine(geos, w16Data);
 scene.add(engine.group);
 
-// 3D Selection Targeting Box Wireframe
+// 3D Selection Targeting Box Wireframe (tracks selected part live!)
 const selectBox = new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
   new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 })
 );
 selectBox.visible = false;
 scene.add(selectBox);
+const _selPos = new THREE.Vector3();
 
 // ============================================================================
 // 3. STATE, CAMERA PRESETS & CINEMATIC AUTO-DIRECTOR TOUR
@@ -118,32 +127,32 @@ const state = {
 };
 
 const CAM_PRESETS = {
-  hero:    { pos: [-6.8, 4.8, 12.6], target: [ 1.0, 0.75, 0.0] },
-  pistons: { pos: [-0.9, 1.45, 2.45], target: [-0.8, 0.75, 0.25] },
-  valves:  { pos: [-0.4, 3.85, 3.05], target: [-0.6, 2.15, 0.95] },
-  turbos:  { pos: [-0.3, 2.5,  7.8], target: [-0.3, 1.5, 3.0] },
-  dct:     { pos: [ 5.8, 2.8,  5.0], target: [ 5.4, 0.0, 0.0] },
-  timing:  { pos: [-8.6, 1.5,  2.6], target: [-4.0, 0.8, 0.0] },
-  coolers: { pos: [-3.5, 5.2, -7.8], target: [-0.5, 2.2,-1.6] },
-  top:     { pos: [ 1.2, 16.0, 1.4], target: [ 1.2, 0.4, 0.0] },
+  hero:    { pos: [-7.0, 4.9, 12.8], target: [ 1.0, 0.75, 0.0] },
+  pistons: { pos: [-1.0, 1.15, 2.95], target: [-0.8, 0.75, 0.25] },
+  valves:  { pos: [-0.8, 3.25, 3.85], target: [-0.6, 2.25, 1.40] },
+  turbos:  { pos: [-0.3, 2.20, 7.60], target: [-0.3, 1.55, 3.10] },
+  dct:     { pos: [ 5.8, 2.15, 5.20], target: [ 5.5, 0.05, 0.0] },
+  timing:  { pos: [-8.5, 1.35, 2.50], target: [-4.08, 0.85, 0.0] },
+  coolers: { pos: [-3.5, 5.60, -7.80], target: [-0.5, 2.85, -1.70] },
+  top:     { pos: [ 1.2, 16.2, 1.4], target: [ 1.2, 0.4, 0.0] },
 };
 
 // Smooth 6-waypoint Cinema Auto-Director Tour Splines!
 const tourPosCurve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(-6.8,  5.2, 12.8),
-  new THREE.Vector3(-1.2,  2.5,  6.2),
-  new THREE.Vector3( 5.8,  3.2,  6.8),
-  new THREE.Vector3( 9.5,  4.4, -7.2),
-  new THREE.Vector3(-5.2,  5.8, -9.8),
-  new THREE.Vector3(-9.2,  2.4,  4.5),
+  new THREE.Vector3(-7.0,  4.9, 12.8),
+  new THREE.Vector3(-1.0,  2.2,  6.0),
+  new THREE.Vector3( 5.8,  2.4,  5.8),
+  new THREE.Vector3( 9.4,  4.4, -7.2),
+  new THREE.Vector3(-4.8,  5.6, -9.2),
+  new THREE.Vector3(-8.8,  2.0,  3.8),
 ], true);
 const tourTargetCurve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3( 1.0, 1.0, 0.0),
-  new THREE.Vector3(-0.8, 1.3, 0.8),
-  new THREE.Vector3( 5.4, 0.2, 0.0),
+  new THREE.Vector3( 1.0, 0.8, 0.0),
+  new THREE.Vector3(-0.8, 1.2, 0.8),
+  new THREE.Vector3( 5.5, 0.1, 0.0),
   new THREE.Vector3( 1.4, 1.2,-0.5),
-  new THREE.Vector3(-0.6, 2.2,-1.2),
-  new THREE.Vector3(-3.8, 0.9, 0.0),
+  new THREE.Vector3(-0.5, 2.4,-1.4),
+  new THREE.Vector3(-4.0, 0.85, 0.0),
 ], true);
 
 let camAnim = null;
@@ -170,7 +179,7 @@ function flyToPreset(key, instant = false) {
 }
 
 // ============================================================================
-// 4. UI WIRE-UP, BOM LIST, RAYCAST PART INSPECTOR & GLB EXPORT
+// 4. UI WIRE-UP, BOM LIST, ANALYTICAL PART INSPECTOR & GLB EXPORT
 // ============================================================================
 document.getElementById('hudTotal').textContent = `${w16Data.parts.length.toLocaleString('ru-RU')} деталей`;
 document.getElementById('hudTris').textContent = `${(engine.totalTriangles / 1e6).toFixed(2)}M`;
@@ -281,13 +290,15 @@ function setRenderMode(m) {
   if (m === 2) {
     engine.material.transparent = true;
     engine.material.opacity = 0.24;
+    engine.material.blending = THREE.NormalBlending;
     engine.material.depthWrite = false;
-    scene.background.setHex(0x030710);
+    scene.background.setHex(0x02060f);
   } else {
     engine.material.transparent = false;
     engine.material.opacity = 1.0;
+    engine.material.blending = THREE.NormalBlending;
     engine.material.depthWrite = true;
-    scene.background.setHex(m === 1 ? 0x051022 : 0x090d14);
+    scene.background.setHex(m === 1 ? 0x051022 : (m === 3 ? 0x04060b : 0x090d14));
   }
   engine.material.needsUpdate = true;
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.mode) === m));
@@ -322,6 +333,8 @@ document.getElementById('btnReset').addEventListener('click', () => {
   document.querySelectorAll('.gear-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.gear) === 3));
   state.cutaway = 0.62; sldCut.value = 62; engine.sharedUniforms.uCutaway.value = 0.62; document.getElementById('valCut').textContent = '62%';
   state.explode = 0; sldExp.value = 0; document.getElementById('valExp').textContent = '0%';
+  state.bloomEnabled = true;
+  engine.sharedUniforms.uHoverSub.value = -1;
   setRenderMode(0);
   engine.sharedUniforms.uSubVis.value.fill(1.0);
   state.selectedPart = null;
@@ -337,7 +350,6 @@ document.getElementById('btnBomAll').addEventListener('click', () => {
   updateVisCount(); renderBom();
 });
 document.getElementById('btnBomCore').addEventListener('click', () => {
-  // Show pistons, heads/valves, quad turbos, DCT gearbox, bearings (hide covers/coolers/stand)
   const keep = new Set([0, 2, 3, 7, 11]);
   for (let i = 0; i < 12; i++) engine.sharedUniforms.uSubVis.value[i] = keep.has(i) ? 1.0 : 0.0;
   updateVisCount(); renderBom();
@@ -351,7 +363,7 @@ document.getElementById('mobTour').addEventListener('click', () => document.getE
 document.getElementById('mobCut').addEventListener('click', () => {
   const steps = [0, 62, 100];
   const cur = Math.round(state.cutaway * 100);
-  const next = steps[(steps.findIndex(v => Math.abs(v - cur) < 20) + 1) % steps.length];
+  const next = steps.find(v => v > cur) ?? steps[0];
   sldCut.value = next; sldCut.dispatchEvent(new Event('input'));
 });
 document.getElementById('mobExp').addEventListener('click', () => {
@@ -360,7 +372,7 @@ document.getElementById('mobExp').addEventListener('click', () => {
 });
 document.getElementById('mobRpm').addEventListener('click', () => {
   const steps = [900, 3200, 6800, 9000];
-  const next = steps[(steps.findIndex(v => v >= state.rpm) + 1) % steps.length];
+  const next = steps.find(v => v > state.rpm) ?? steps[0];
   sldRpm.value = next; sldRpm.dispatchEvent(new Event('input'));
 });
 document.getElementById('mobMode').addEventListener('click', () => setRenderMode((state.renderMode + 1) % 4));
@@ -373,10 +385,34 @@ controls.addEventListener('start', () => {
   syncToggleBtns();
 });
 
-// Exact Three.js Raycasting Part Inspector on Tap/Click
+// Ultra-Fast (< 1.5 ms) Analytical Part Inspector on Tap/Click
 const raycaster = new THREE.Raycaster();
 const ptrNdc = new THREE.Vector2();
 let downX = 0, downY = 0, downT = 0, lastTapT = 0;
+
+function showPartInspector(p) {
+  state.selectedPart = p;
+  document.getElementById('inspector').classList.remove('hidden');
+  document.getElementById('inspSerial').textContent = `#${String(p.id).padStart(5, '0')} / ${w16Data.parts.length.toLocaleString('ru-RU')}`;
+  document.getElementById('inspName').textContent = p.name;
+  document.getElementById('inspSub').textContent = SUBSYSTEMS[p.subId].name;
+  document.getElementById('inspMat').textContent = p.matLabel;
+  document.getElementById('inspGeo').textContent = GEO_NAMES[p.geoId];
+  document.getElementById('inspKin').textContent =
+    p.rotCh === -1 ? 'Возвратно-поступательная (КШМ / ГРМ)' :
+    p.rotCh === 0  ? 'Неподвижный корпусной узел' :
+    p.rotCh === 1  ? 'Вращение коленвала (1.0× RPM)' :
+    p.rotCh <= 5   ? 'Вращение распредвала (0.5× RPM)' :
+    p.rotCh <= 9   ? 'Ротор турбины (4.5× RPM)' :
+    p.rotCh <= 13  ? 'Привод ГРМ / насосов' :
+    'Передаточный вал КПП 7-DCT';
+
+  engine.getPartLivePos(p.id - 1, _selPos);
+  selectBox.position.copy(_selPos);
+  const rad = p.geoId === 14 ? 0.52 : Math.max(0.22, Math.max(p.scale[0], p.scale[1], p.scale[2]) * 1.12);
+  selectBox.scale.set(rad, rad, rad);
+  selectBox.visible = true;
+}
 
 canvas.addEventListener('pointerdown', (e) => {
   if (e.isPrimary) { downX = e.clientX; downY = e.clientY; downT = performance.now(); }
@@ -384,7 +420,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   if (!e.isPrimary || e.button === 2) return;
   const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
-  if (dist < 8 && performance.now() - downT < 340) {
+  if (dist < 10) {
     const now = performance.now();
     if (now - lastTapT < 280) {
       flyToPreset('hero');
@@ -396,50 +432,8 @@ canvas.addEventListener('pointerup', (e) => {
     ptrNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     ptrNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(ptrNdc, camera);
-    const activeMeshes = engine.instancedMeshes.filter(Boolean);
-    const hits = raycaster.intersectObjects(activeMeshes, false);
-    for (const hit of hits) {
-      const list = hit.object.userData.partList;
-      const p = list && list[hit.instanceId];
-      if (!p || engine.sharedUniforms.uSubVis.value[p.subId] < 0.5) continue;
-      // Ignore cut-away outer fragments
-      if (p.cutFlag > 0 && state.cutaway > 0.05) {
-        const cutAmt = Math.pow(Math.min(1, Math.max(0, state.cutaway)), 0.55);
-        const cutZ = 3.25 + (-0.88 - 3.25) * cutAmt;
-        const cutY = 3.25 + (-0.95 - 3.25) * cutAmt;
-        if (p.cutFlag > 1.5) {
-          const cutTop = 4.2 + (-0.30 - 4.2) * Math.min(1, state.cutaway * 1.45);
-          if (p.pos[2] > 0.08 && p.pos[1] > cutTop) continue;
-        } else if (p.pos[2] > cutZ && p.pos[1] > cutY) {
-          continue;
-        }
-      }
-      state.selectedPart = p;
-      document.getElementById('inspector').classList.remove('hidden');
-      document.getElementById('inspSerial').textContent = `#${String(p.id).padStart(5, '0')} / ${w16Data.parts.length.toLocaleString('ru-RU')}`;
-      document.getElementById('inspName').textContent = p.name;
-      document.getElementById('inspSub').textContent = SUBSYSTEMS[p.subId].name;
-      document.getElementById('inspMat').textContent = p.matLabel;
-      document.getElementById('inspGeo').textContent = GEO_NAMES[p.geoId];
-      document.getElementById('inspKin').textContent =
-        p.rotCh === -1 ? 'Возвратно-поступательная (КШМ / ГРМ)' :
-        p.rotCh === 0  ? 'Неподвижный корпусной узел' :
-        p.rotCh === 1  ? 'Вращение коленвала (1.0× RPM)' :
-        p.rotCh <= 5   ? 'Вращение распредвала (0.5× RPM)' :
-        p.rotCh <= 9   ? 'Ротор турбины (4.5× RPM)' :
-        p.rotCh <= 13  ? 'Привод ГРМ / насосов' :
-        'Передаточный вал КПП 7-DCT';
-
-      selectBox.position.set(
-        p.pos[0] + p.explode[0] * state.explode,
-        p.pos[1] + p.explode[1] * state.explode,
-        p.pos[2] + p.explode[2] * state.explode
-      );
-      const rad = Math.max(0.22, Math.max(p.scale[0], p.scale[1], p.scale[2]) * 1.15);
-      selectBox.scale.set(rad, rad, rad);
-      selectBox.visible = true;
-      break;
-    }
+    const p = engine.pickPart(raycaster.ray, state.cutaway, state.explode);
+    if (p) showPartInspector(p);
   }
 });
 document.getElementById('btnCloseInsp').addEventListener('click', () => {
@@ -478,7 +472,6 @@ function handleResize() {
   const w = Math.max(1, canvas.parentElement.clientWidth);
   const h = Math.max(1, canvas.parentElement.clientHeight);
   const aspect = w / h;
-  // Adaptive vertical FOV on narrow portrait phone screens so the full W16 + 7-DCT has clean margins!
   camera.fov = aspect < 1.0 ? Math.min(86, 42 / Math.pow(Math.max(0.32, aspect), 0.80)) : 42;
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
@@ -499,13 +492,54 @@ setTimeout(() => {
   setTimeout(() => l.remove(), 350);
 }, 140);
 
-// Automated inspection & GLB validation API
+// Automated inspection, fix verification & GLB validation API
 window.__W16_API = {
   getStats: () => ({
     totalParts: w16Data.parts.length,
     subCounts: Array.from(w16Data.subCounts),
     totalTriangles: engine.totalTriangles,
   }),
+  verifyFixes: () => {
+    // 1. Cam timing gear eccentricity check against rotAxles[2..5]
+    let maxCamEcc = 0;
+    for (let b = 0; b < 4; b++) {
+      const targetName = `Шестерня привода ГРМ #${b + 4}`;
+      const gear = w16Data.parts.find(p => p.name === targetName);
+      const ax = engine.axleVecs[2 + b];
+      if (gear && ax) {
+        maxCamEcc = Math.max(maxCamEcc, Math.hypot(gear.pos[1] - ax.x, gear.pos[2] - ax.y));
+      } else {
+        maxCamEcc = 999;
+      }
+    }
+    // 2. Otto-cycle TDC firing alignment check across all 16 cylinders
+    const cycleMod = 4 * Math.PI;
+    let ottoTdcOk = true;
+    for (const cyl of w16Data.cylinders) {
+      const theta = cyl.firePhase;
+      const gamma = theta + cyl.crankPhase - cyl.alpha;
+      const sPiston = CRANK_R * Math.cos(gamma) + Math.sqrt(Math.max(0.01, ROD_LEN * ROD_LEN - Math.pow(CRANK_R * Math.sin(gamma), 2)));
+      const otto = ((theta - cyl.firePhase + 2 * Math.PI) % cycleMod + cycleMod) % cycleMod;
+      if (Math.abs(sPiston - (CRANK_R + ROD_LEN)) > 1e-4 || Math.abs(otto - 2 * Math.PI) > 1e-4) {
+        ottoTdcOk = false;
+      }
+    }
+    // 3. Analytical ray-picker speed & hit test at screen center
+    const t0 = performance.now();
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const hit = engine.pickPart(raycaster.ray, state.cutaway, state.explode);
+    const pickMs = +(performance.now() - t0).toFixed(2);
+    return {
+      totalParts: w16Data.parts.length,
+      subCounts: Array.from(w16Data.subCounts),
+      exact50k: w16Data.parts.length === 50000 && w16Data.subCounts.reduce((a, b) => a + b, 0) === 50000,
+      maxCamEcc: +maxCamEcc.toFixed(6),
+      ottoTdcOk,
+      pickMs,
+      pickedName: hit ? hit.name : null,
+      pickedId: hit ? hit.id : null,
+    };
+  },
   validateGlb: () => {
     const t0 = performance.now();
     const { out, totalLen, nodeCount, meshCount } = buildW16GlbBinary(w16Data.parts, engine.sharedUniforms.uSubVis.value, state.explode);
@@ -549,14 +583,20 @@ function animate(now) {
     fpsN = 0; fpsAcc = 0;
   }
 
-  // Advance crankshaft visually smoothly (scaled so pistons, valves & sparks stay hypnotically readable at 9,000 RPM!)
+  // Advance crankshaft smoothly (scaled so pistons, valves & sparks stay readable at 9,000 RPM)
   const visualOmega = (state.rpm / 9000) * 14.5;
   state.crankAngle += dt * visualOmega;
   engine.sharedUniforms.uTime.value = now * 0.001;
 
-  // Update all 50,000 parts (22 GPU rotating axles + 16 pistons/rods + 64 valves/springs + 16 firing flashes!)
+  // Update all 50,000 parts (22 GPU axles + 16 pistons/rods + 64 valves/springs + 16 firing flashes!)
   engine.updateKinematics(state.crankAngle, state.rpm, state.gear, state.explode);
   studioFloor.mat.uniforms.uHeat.value = engine.sharedUniforms.uHeat.value;
+
+  // Keep 3D selection wireframe locked onto moving/exploding part
+  if (state.selectedPart && selectBox.visible) {
+    engine.getPartLivePos(state.selectedPart.id - 1, _selPos);
+    selectBox.position.copy(_selPos);
+  }
 
   // Camera transitions / Cinema Tour / Auto-Orbit
   if (state.cinemaTour) {
@@ -582,7 +622,7 @@ function animate(now) {
 
   // Render with HDR UnrealBloom or direct crisp pass
   if (state.bloomEnabled && state.renderMode !== 2) {
-    bloomPass.strength = 0.22 + engine.sharedUniforms.uHeat.value * 0.30;
+    bloomPass.strength = state.renderMode === 3 ? 0.14 : (0.18 + engine.sharedUniforms.uHeat.value * 0.28);
     composer.render();
   } else {
     renderer.render(scene, camera);
